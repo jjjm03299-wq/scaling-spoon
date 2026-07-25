@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>In-Browser API Mock</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      margin: 0;
+      background-color: #f4f4f9;
+    }
+    .card {
+      background: #ffffff;
+      padding: 2.5rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      text-align: center;
+      width: 320px;
+    }
+    .pin-display {
+      font-size: 3rem;
+      font-weight: bold;
+      letter-spacing: 0.5rem;
+      margin: 1.5rem 0;
+      color: #1a1a1a;
+      font-family: monospace;
+    }
+    button {
+      background-color: #007bff;
+      color: #ffffff;
+      border: none;
+      padding: 0.8rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    button:hover {
+      background-color: #0056b3;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: #28a745;
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>4-Digit PIN Generator</h2>
+    <div id="pinDisplay" class="pin-display">----</div>
+    <button onclick="fetchPin()">Fetch /api/generate</button>
+    <div class="status">Mock API active at /api/generate</div>
+  </div>
+
+  <script>
+    // 1. Intercept standard window.fetch requests for /api/generate
+    const originalFetch = window.fetch;
+
+    window.fetch = async function(resource, config) {
+      const url = typeof resource === 'string' ? resource : resource.url;
+
+      if (url === '/api/generate') {
+        // Generate a cryptographically secure 4-digit PIN (1000 - 9999)
+        const min = 1000;
+        const max = 9999;
+        const range = max - min + 1;
+        const randomBuffer = new Uint32Array(1);
+        window.crypto.getRandomValues(randomBuffer);
+        const pin = (min + (randomBuffer[0] % range)).toString();
+
+        const responseData = {
+          success: true,
+          pin: pin
+        };
+
+        // Return a mock Response object
+        return new Response(JSON.stringify(responseData), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
+      // Pass all other requests to default fetch
+      return originalFetch(resource, config);
+    };
+
+    // 2. Standard call to /api/generate endpoint
+    async function fetchPin() {
+      try {
+        const response = await fetch('/api/generate');
+        const data = await response.json();
+        if (data.success) {
+          document.getElementById('pinDisplay').innerText = data.pin;
+        }
+      } catch (error) {
+        console.error('Error fetching PIN:', error);
+      }
+    }
+  </script>
+
+</body>
+</html>
